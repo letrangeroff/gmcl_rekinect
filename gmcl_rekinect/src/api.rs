@@ -58,7 +58,7 @@ unsafe fn motion_sensor_pos(lua: gmod::lua::State) -> i32 {
 					}
 				} else if (SKELETON_BONE_COUNT..SKELETON_BONE_COUNT + EXTENDED_SKELETON_BONE_COUNT).contains(&bone) {
 					if let KinectSkeleton::TrackedExtended(_, skeleton) = &kinect.skeleton {
-						bone_vec = Some(&skeleton.raw_bones()[SKELETON_BONE_COUNT - bone]);
+						bone_vec = Some(&skeleton.raw_bones()[bone - SKELETON_BONE_COUNT]);
 					}
 				}
 				if let Some(bone_vec) = bone_vec {
