@@ -41,7 +41,16 @@ macro_rules! dll_paths {
 	($($func:ident => $bin:literal / $linux_main_branch:literal),*) => {
 		$(pub fn $func() -> &'static str {
 			match () {
-				_ if cfg!(all(windows, target_pointer_width = "64")) => concat!("bin/win64/", $bin, ".dll"),
+				_ if cfg!(all(windows, target_pointer_width = "64")) => {
+					let main_branch = concat!("garrysmod/bin/win64/", $bin, ".dll");
+					let x86_64_branch = concat!("bin/win64/", $bin, ".dll");
+
+					if Path::new(main_branch).exists() {
+						main_branch
+					} else {
+						x86_64_branch
+					}
+				},
 				_ if cfg!(all(target_os = "linux", target_pointer_width = "64")) => concat!("bin/linux64/", $bin, ".so"),
 
 				_ if cfg!(all(target_os = "macos")) => concat!("GarrysMod_Signed.app/Contents/MacOS/", $bin, ".dylib"),
@@ -110,9 +119,18 @@ cluamanager_detours! {
 		},
 		trampoline: CLIENT_CLUAMANAGER_STARTUP,
 		sigs: client_cluamanager_startup_sig => {
-			// string search: "Clientside Lua startup!"
-			cfg!(all(target_pointer_width = "64", target_os = "windows")) => "48 89 5C 24 ? 48 89 74 24 ? 57 48 83 EC 60 48 8B 05 ? ? ? ? 48 33 C4 48 89 44 24 ? 48 8B F1 48 8D 0D ? ? ? ? FF 15 ? ? ? ? E8 ? ? ? ? F3 0F 10 0D",
-			cfg!(all(target_pointer_width = "32", target_os = "windows")) => "55 8B EC 83 EC 18 53 68 ? ? ? ? 8B D9 FF 15 ? ? ? ? 83 C4 04 E8 ? ? ? ? D9 05 ? ? ? ? 68 ? ? ? ? 51 8B 10 8B C8 D9 1C 24"
+			// New default 64-bit GMod branch
+			cfg!(all(target_pointer_width = "64", target_os = "windows"))
+				&& client_dll_path().starts_with("garrysmod/bin/win64/") =>
+				"40 56 48 83 EC 50 48 8B F1 48 8D 0D ? ? ? ? FF 15 ? ? ? ? E8 ? ? ? ? F3 0F 10 0D ? ? ? ? 4C 8D 05 ? ? ? ? 48 8B C8 48 8B 10 FF 92 D8 00 00 00",
+
+			// Legacy x86-64 GMod branch
+			cfg!(all(target_pointer_width = "64", target_os = "windows")) =>
+				"48 89 5C 24 ? 48 89 74 24 ? 57 48 83 EC 60 48 8B 05 ? ? ? ? 48 33 C4 48 89 44 24 ? 48 8B F1 48 8D 0D ? ? ? ? FF 15 ? ? ? ? E8 ? ? ? ? F3 0F 10 0D",
+
+			// 32-bit Windows
+			cfg!(all(target_pointer_width = "32", target_os = "windows")) =>
+				"55 8B EC 83 EC 18 53 68 ? ? ? ? 8B D9 FF 15 ? ? ? ? 83 C4 04 E8 ? ? ? ? D9 05 ? ? ? ? 68 ? ? ? ? 51 8B 10 8B C8 D9 1C 24"
 		}
 	}
 }
